@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Telling the time</title>
+<style>
+  :root{
+    --bg:#0E1620; --surface:#16202C; --surface-2:#1E2A38;
+    --ink:#EDF1F5; --muted:#93A1B0; --line:#2C3A49; --line-strong:#3C4D60;
+    --accent:#F5A524; --accent-ink:#1A1206;
+    --past:#1FB6A8; --to:#7C6CF0;
+    --past-fill:rgba(31,182,168,.16); --to-fill:rgba(124,108,240,.18);
+    --shadow:0 18px 50px rgba(0,0,0,.45);
+    --focus:#F5A524;
+  }
+  html[data-theme="light"]{
+    --bg:#EEF1F5; --surface:#FFFFFF; --surface-2:#F3F6FA;
+    --ink:#1B2430; --muted:#5B6573; --line:#D7DDE5; --line-strong:#BCC6D2;
+    --accent:#E0780A; --accent-ink:#FFFFFF;
+    --past:#0E9488; --to:#5B49D6;
+    --past-fill:rgba(14,148,136,.12); --to-fill:rgba(91,73,214,.12);
+    --shadow:0 14px 40px rgba(20,30,45,.12);
+    --focus:#E0780A;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+    overflow:hidden; touch-action:manipulation;
+  }
+  .app{height:100%;display:grid;grid-template-rows:auto auto 1fr auto auto;gap:clamp(8px,1.4vh,18px);padding:clamp(10px,1.8vh,22px) clamp(14px,2.4vw,40px);}
+
+  /* ---------- header ---------- */
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;}
+  .brand{display:flex;align-items:baseline;gap:12px;min-width:0;}
+  .brand h1{font-size:clamp(15px,2vh,22px);font-weight:800;letter-spacing:-.01em;margin:0;white-space:nowrap;}
+  .brand span{color:var(--muted);font-size:clamp(11px,1.4vh,14px);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .settings{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;}
+
+  /* ---------- buttons ---------- */
+  .btn{
+    appearance:none;border:1.5px solid var(--line-strong);background:var(--surface);
+    color:var(--ink);font:inherit;font-weight:700;cursor:pointer;
+    border-radius:14px;padding:.62em 1.05em;font-size:clamp(13px,1.7vh,17px);
+    display:inline-flex;align-items:center;gap:.5em;line-height:1;transition:transform .06s,background .15s,border-color .15s,color .15s;
+    user-select:none;-webkit-user-select:none;
+  }
+  .btn:hover{border-color:var(--accent);}
+  .btn:active{transform:translateY(1px);}
+  .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);}
+  .btn.ghost{background:transparent;}
+  .btn .sub{font-weight:600;color:var(--muted);font-size:.82em;}
+  .btn[aria-pressed="true"] .sub{color:var(--accent-ink);opacity:.8;}
+  .btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-size:clamp(15px,2vh,20px);padding:.7em 1.3em;}
+  .btn-primary:hover{filter:brightness(1.05);border-color:var(--accent);}
+  :focus-visible{outline:3px solid var(--focus);outline-offset:2px;}
+
+  /* ---------- level ladder ---------- */
+  .ladder{display:flex;align-items:center;gap:clamp(8px,1.5vw,16px);justify-content:center;}
+  .ladder .lbl{color:var(--muted);font-weight:700;font-size:clamp(11px,1.4vh,14px);text-transform:uppercase;letter-spacing:.08em;}
+  .steps{display:flex;background:var(--surface);border:1.5px solid var(--line);border-radius:16px;padding:5px;gap:4px;box-shadow:var(--shadow);}
+  .step{
+    border:none;background:transparent;color:var(--muted);cursor:pointer;font:inherit;font-weight:800;
+    width:clamp(40px,5.4vh,58px);height:clamp(40px,5.4vh,58px);border-radius:11px;font-size:clamp(16px,2.4vh,22px);
+    display:grid;place-items:center;position:relative;transition:background .15s,color .15s;
+  }
+  .step small{position:absolute;bottom:-1.35em;font-size:.5em;font-weight:700;color:var(--muted);white-space:nowrap;opacity:0;transition:opacity .15s;letter-spacing:.02em;}
+  .step:hover small{opacity:1;}
+  .step[aria-current="true"]{background:var(--accent);color:var(--accent-ink);}
+  .step[aria-current="true"] small{color:var(--muted);opacity:1;}
+
+  /* ---------- clock ---------- */
+  .stage{display:flex;align-items:center;justify-content:center;min-height:0;}
+  .clock-wrap{width:100%;height:100%;min-height:0;display:grid;place-items:center;}
+  svg.clock{width:100%;height:100%;max-height:100%;display:block;touch-action:none;}
+  .face{fill:var(--surface);stroke:var(--line-strong);stroke-width:.8;filter:drop-shadow(0 12px 30px rgba(0,0,0,.25));}
+  .tick-min{stroke:var(--line);stroke-width:.45;}
+  .tick-hr{stroke:var(--line-strong);stroke-width:1.1;}
+  .numeral{fill:var(--ink);font-weight:800;font-size:7px;text-anchor:middle;dominant-baseline:central;font-variant-numeric:tabular-nums;}
+  .hand-hr{fill:var(--ink);}
+  .hand-min{fill:var(--accent);}
+  .cap{fill:var(--accent);stroke:var(--surface);stroke-width:1.2;}
+  .maker{fill:var(--muted);text-anchor:middle;dominant-baseline:central;font-weight:800;font-size:3px;letter-spacing:.06em;opacity:.72;}
+  .maker.sub{font-size:2px;letter-spacing:.4em;font-weight:700;opacity:.62;}
+  .hand{cursor:grab;}
+  .dragging .hand{cursor:grabbing;}
+  /* past / to overlay */
+  #overlay{opacity:0;transition:opacity .25s;pointer-events:none;}
+  #overlay.on{opacity:1;}
+  .wedge-past{fill:var(--past-fill);}
+  .wedge-to{fill:var(--to-fill);}
+  .side-label{font-weight:900;font-size:5.2px;letter-spacing:.12em;text-anchor:middle;dominant-baseline:central;}
+  .side-label.past{fill:var(--past);}
+  .side-label.to{fill:var(--to);}
+  .flow{fill:none;stroke:var(--to);stroke-width:1.5;stroke-linecap:round;}
+  .flow-head{fill:var(--to);}
+
+  /* ---------- reveal cards ---------- */
+  .cards{display:grid;grid-template-columns:1.55fr 1fr;gap:clamp(10px,1.6vw,20px);}
+  .card{
+    background:var(--surface);border:1.5px solid var(--line);border-radius:20px;
+    padding:clamp(12px,2vh,22px) clamp(16px,2.2vw,30px);box-shadow:var(--shadow);
+    position:relative;cursor:pointer;min-height:clamp(86px,15vh,150px);
+    display:flex;flex-direction:column;justify-content:center;transition:border-color .15s;
+  }
+  .card:hover{border-color:var(--line-strong);}
+  .card .tag{position:absolute;top:clamp(10px,1.4vh,16px);left:clamp(16px,2.2vw,30px);color:var(--muted);font-weight:800;font-size:clamp(11px,1.4vh,14px);text-transform:uppercase;letter-spacing:.09em;}
+  .words{font-size:clamp(26px,5.6vh,58px);font-weight:800;letter-spacing:-.015em;line-height:1.06;}
+  .words .second{display:block;color:var(--muted);font-size:.62em;font-weight:700;margin-top:.18em;}
+  .digits{font-size:clamp(40px,9vh,96px);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.01em;line-height:1;text-align:center;}
+  .hidden-mask{position:absolute;inset:0;border-radius:inherit;background:var(--surface-2);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:.15em;color:var(--muted);}
+  .hidden-mask .q{font-size:clamp(34px,6vh,64px);font-weight:800;color:var(--ink);opacity:.85;}
+  .hidden-mask .hint{font-size:clamp(11px,1.5vh,15px);font-weight:700;letter-spacing:.04em;}
+  .is-shown .hidden-mask{display:none;}
+
+  /* ---------- actions / footer ---------- */
+  .actions{display:flex;align-items:center;justify-content:center;gap:clamp(10px,1.4vw,18px);flex-wrap:wrap;}
+  .kbd-hint{color:var(--muted);font-size:clamp(10px,1.3vh,13px);font-weight:600;text-align:center;letter-spacing:.02em;}
+  .kbd-hint kbd{background:var(--surface);border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:6px;padding:.1em .45em;font-family:inherit;font-weight:800;font-size:.92em;color:var(--ink);}
+
+  @media (max-width:760px){
+    .brand span{display:none;}
+    .cards{grid-template-columns:1fr;}
+    svg.clock{width:100%;height:100%;}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;}}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="brand">
+      <h1>Telling the time</h1>
+      <span id="taskline">Drag the hands &middot; guess the time &middot; reveal</span>
+    </div>
+    <div class="settings">
+      <button class="btn ghost" id="btnVisual" aria-pressed="false">Past / to</button>
+      <button class="btn ghost" id="btnPhrasing"><span id="phrasingLabel">Past / to form</span></button>
+      <button class="btn ghost" id="btnTheme">Light</button>
+    </div>
+  </header>
+
+  <div class="ladder">
+    <span class="lbl">Level</span>
+    <div class="steps" id="steps" role="group" aria-label="Difficulty level">
+      <button class="step" data-level="1">1<small>o'clock</small></button>
+      <button class="step" data-level="2">2<small>+ half past</small></button>
+      <button class="step" data-level="3">3<small>+ quarters</small></button>
+      <button class="step" data-level="4">4<small>+ 5-min past</small></button>
+      <button class="step" data-level="5">5<small>+ to side</small></button>
+      <button class="step" data-level="6">6<small>any minute</small></button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="clock-wrap">
+      <svg class="clock" id="clock" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-label="Analog clock. Drag the hands to set the time.">
+        <circle class="face" cx="50" cy="50" r="47.5"></circle>
+        <!-- past/to overlay -->
+        <g id="overlay">
+          <path class="wedge-past" d="M50 50 L50 4 A46 46 0 0 1 50 96 Z"></path>
+          <path class="wedge-to"   d="M50 50 L50 4 A46 46 0 0 0 50 96 Z"></path>
+          <text class="side-label past" x="73.5" y="50">PAST</text>
+          <text class="side-label to"   x="26.5" y="50">TO</text>
+          <path class="flow" id="flowArc"></path>
+          <path class="flow-head" id="flowHead"></path>
+        </g>
+        <g id="ticks"></g>
+        <g id="numerals"></g>
+        <text class="maker" x="50" y="30.5">Gmeiner</text>
+        <text class="maker sub" x="50" y="34.5">CLASS 1A</text>
+        <!-- hands -->
+        <g class="hand" id="handHour"  transform="rotate(0 50 50)">
+          <rect class="hand-hr" x="48.1" y="26" width="3.8" height="29" rx="1.9"></rect>
+        </g>
+        <g class="hand" id="handMin" transform="rotate(0 50 50)">
+          <rect class="hand-min" x="48.7" y="9" width="2.6" height="46" rx="1.3"></rect>
+        </g>
+        <circle class="cap" cx="50" cy="50" r="2.6"></circle>
+      </svg>
+    </div>
+  </div>
+
+  <div class="cards">
+    <div class="card" id="cardWords">
+      <span class="tag">In words</span>
+      <div class="words" id="wordsText">&nbsp;</div>
+      <div class="hidden-mask"><span class="q">?</span><span class="hint">tap to reveal</span></div>
+    </div>
+    <div class="card" id="cardDigits">
+      <span class="tag">Digits</span>
+      <div class="digits" id="digitsText">&nbsp;</div>
+      <div class="hidden-mask"><span class="q">?</span><span class="hint">tap to reveal</span></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="actions">
+      <button class="btn-primary btn" id="btnNew">New time</button>
+      <button class="btn" id="btnReveal">Reveal</button>
+      <button class="btn" id="btnSay" hidden>Say it</button>
+    </div>
+    <div class="kbd-hint" style="margin-top:.7em">
+      <kbd>Space</kbd> reveal &nbsp;·&nbsp; <kbd>→</kbd> new time &nbsp;·&nbsp; <kbd>1</kbd>–<kbd>6</kbd> level
+    </div>
+  </div>
+
+</div>
+
+<script>
+"use strict";
+/* ================= verified time logic ================= */
+const ONES=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
+const TENS=['','','twenty','thirty','forty','fifty'];
+const HOURS=['twelve','one','two','three','four','five','six','seven','eight','nine','ten','eleven'];
+function numWord(n){ if(n<20) return ONES[n]; const t=Math.floor(n/10),o=n%10; return o===0?TENS[t]:TENS[t]+'-'+ONES[o]; }
+function hourName(h){ return HOURS[((h%12)+12)%12]; }
+function writtenPastTo(hour,minute){
+  const H=hourName(hour), next=hourName(hour+1);
+  if(minute===0) return `It's ${H} o'clock.`;
+  if(minute===15) return `It's quarter past ${H}.`;
+  if(minute===30) return `It's half past ${H}.`;
+  if(minute===45) return `It's quarter to ${next}.`;
+  if(minute<30)   return `It's ${numWord(minute)} past ${H}.`;
+  return `It's ${numWord(60-minute)} to ${next}.`;
+}
+function writtenDigital(hour,minute){
+  const H=hourName(hour);
+  if(minute===0) return `It's ${H} o'clock.`;
+  if(minute<10)  return `It's ${H} oh ${numWord(minute)}.`;
+  return `It's ${H} ${numWord(minute)}.`;
+}
+function digitalReadout(hour,minute){ const h=hour===0?12:hour; return `${h}:${String(minute).padStart(2,'0')}`; }
+function allowedMinutes(level){
+  switch(level){
+    case 1: return [0];
+    case 2: return [0,30];
+    case 3: return [0,15,30,45];
+    case 4: return [0,5,10,15,20,25,30,45];
+    case 5: return [0,5,10,15,20,25,30,35,40,45,50,55];
+    default:return Array.from({length:60},(_,i)=>i);
+  }
+}
+function snapTotal(t,level){
+  const mins=allowedMinutes(level); let best=0,bd=Infinity;
+  for(let h=0;h<12;h++) for(const m of mins){ const c=h*60+m; let d=Math.abs(c-t); d=Math.min(d,720-d); if(d<bd){bd=d;best=c;} }
+  return best;
+}
+function nearestAllowedMinute(minute,level){
+  const arr=allowedMinutes(level); let best=arr[0],bd=Infinity;
+  for(const m of arr){ let d=Math.abs(m-minute); d=Math.min(d,60-d); if(d<bd){bd=d;best=m;} }
+  return best;
+}
+const hourHandAngle=(h,m)=>((h*60+m)%720)*0.5;
+const minuteHandAngle=m=>m*6;
+
+/* ================= state ================= */
+const S={ hour:9, minute:0, level:1, phrasing:'pastto', visual:false, revealW:false, revealD:false, theme:'dark' };
+
+/* ================= dom ================= */
+const $=id=>document.getElementById(id);
+const clock=$('clock'), handHour=$('handHour'), handMin=$('handMin');
+const wordsText=$('wordsText'), digitsText=$('digitsText');
+const cardWords=$('cardWords'), cardDigits=$('cardDigits');
+
+/* build ticks + numerals once */
+(function buildFace(){
+  const ticks=$('ticks');
+  let t='';
+  for(let m=0;m<60;m++){
+    const a=m*6*Math.PI/180, big=(m%5===0);
+    const r1=46.2, r2=big?42.5:44.4;
+    const x1=50+r1*Math.sin(a), y1=50-r1*Math.cos(a);
+    const x2=50+r2*Math.sin(a), y2=50-r2*Math.cos(a);
+    t+=`<line class="${big?'tick-hr':'tick-min'}" x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}"></line>`;
+  }
+  ticks.innerHTML=t;
+  const num=$('numerals'); let n='';
+  for(let i=1;i<=12;i++){
+    const a=i*30*Math.PI/180, r=37;
+    const x=50+r*Math.sin(a), y=50-r*Math.cos(a);
+    n+=`<text class="numeral" x="${x.toFixed(2)}" y="${y.toFixed(2)}">${i}</text>`;
+  }
+  num.innerHTML=n;
+  // flow arc on the "to" side, sweeping up toward 12
+  const P=(deg,r)=>[50+r*Math.sin(deg*Math.PI/180), 50-r*Math.cos(deg*Math.PI/180)];
+  const [sx,sy]=P(205,32), [ex,ey]=P(348,32);
+  $('flowArc').setAttribute('d',`M${sx.toFixed(2)} ${sy.toFixed(2)} A32 32 0 0 1 ${ex.toFixed(2)} ${ey.toFixed(2)}`);
+  // arrowhead at end, oriented along tangent (pointing up toward 12)
+  const tan=348+90; // tangent direction for clockwise sweep
+  const hx=ex, hy=ey, size=3.0;
+  const dir=tan*Math.PI/180;
+  const ax=hx+size*Math.sin(dir), ay=hy-size*Math.cos(dir);
+  const perp=(tan+90)*Math.PI/180, w=1.8;
+  const bx=hx+w*Math.sin(perp), by=hy-w*Math.cos(perp);
+  const cx=hx-w*Math.sin(perp), cy=hy+w*Math.cos(perp);
+  $('flowHead').setAttribute('d',`M${ax.toFixed(2)} ${ay.toFixed(2)} L${bx.toFixed(2)} ${by.toFixed(2)} L${cx.toFixed(2)} ${cy.toFixed(2)} Z`);
+})();
+
+/* ================= render ================= */
+function render(){
+  handMin.setAttribute('transform',`rotate(${minuteHandAngle(S.minute)} 50 50)`);
+  handHour.setAttribute('transform',`rotate(${hourHandAngle(S.hour,S.minute)} 50 50)`);
+
+  // words card
+  let html;
+  if(S.phrasing==='pastto')       html=writtenPastTo(S.hour,S.minute);
+  else if(S.phrasing==='digital') html=writtenDigital(S.hour,S.minute);
+  else html=`${writtenPastTo(S.hour,S.minute)}<span class="second">${writtenDigital(S.hour,S.minute)}</span>`;
+  wordsText.innerHTML=html;
+  digitsText.textContent=digitalReadout(S.hour,S.minute);
+
+  cardWords.classList.toggle('is-shown',S.revealW);
+  cardDigits.classList.toggle('is-shown',S.revealD);
+
+  $('overlay').classList.toggle('on',S.visual);
+  $('btnVisual').setAttribute('aria-pressed',S.visual);
+
+  document.querySelectorAll('.step').forEach(b=>b.setAttribute('aria-current', Number(b.dataset.level)===S.level));
+
+  const pl={pastto:"Past / to form",digital:"Digital reading",both:"Both forms"}[S.phrasing];
+  $('phrasingLabel').textContent=pl;
+  $('btnTheme').textContent = S.theme==='dark' ? 'Light' : 'Dark';
+}
+
+/* ================= actions ================= */
+function newTime(){
+  const arr=allowedMinutes(S.level); let h,m,tries=0;
+  do{ h=Math.floor(Math.random()*12); m=arr[Math.floor(Math.random()*arr.length)]; tries++; }
+  while(h===S.hour && m===S.minute && tries<60);
+  S.hour=h; S.minute=m;
+  S.revealW=false; S.revealD=false;   // hide so the class guesses first
+  render();
+}
+function setLevel(L){
+  if(L<1||L>6) return;
+  S.level=L;
+  S.minute=nearestAllowedMinute(S.minute,L);  // keep a valid time
+  render();
+}
+function toggleRevealAll(){
+  const anyShown=S.revealW||S.revealD;
+  S.revealW=S.revealD=!anyShown;
+  render();
+}
+function cyclePhrasing(){
+  S.phrasing = S.phrasing==='pastto' ? 'digital' : S.phrasing==='digital' ? 'both' : 'pastto';
+  render();
+}
+function toggleTheme(){
+  S.theme = S.theme==='dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme',S.theme);
+  render();
+}
+
+/* speech (optional polish) */
+const canSpeak = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance!=='undefined';
+if(canSpeak) $('btnSay').hidden=false;
+function sayIt(){
+  if(!canSpeak) return;
+  const phrase = (S.phrasing==='digital' ? writtenDigital(S.hour,S.minute) : writtenPastTo(S.hour,S.minute)).replace(/^It's\s*/,'').replace(/\.$/,'');
+  try{
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(phrase);
+    u.lang='en-GB'; u.rate=.9; u.pitch=1;
+    const v=speechSynthesis.getVoices().find(v=>/en-GB/i.test(v.lang))||speechSynthesis.getVoices().find(v=>/^en/i.test(v.lang));
+    if(v) u.voice=v;
+    speechSynthesis.speak(u);
+  }catch(e){/* fail silently */}
+}
+
+/* ================= dragging the hands ================= */
+let drag=null, lastAngle=0, dragTotal=0;
+function pointerAngle(e){
+  const r=clock.getBoundingClientRect();
+  const cx=r.left+r.width/2, cy=r.top+r.height/2;
+  const a=Math.atan2(e.clientX-cx, -(e.clientY-cy))*180/Math.PI;
+  return (a%360+360)%360;
+}
+function angDiff(a,b){ let d=a-b; while(d>180)d-=360; while(d<-180)d+=360; return d; }
+
+clock.addEventListener('pointerdown',e=>{
+  const r=clock.getBoundingClientRect();
+  const cx=r.left+r.width/2, cy=r.top+r.height/2;
+  const size=Math.min(r.width,r.height);            // clock is letterboxed to the smaller side
+  const dist=Math.hypot(e.clientX-cx,e.clientY-cy)/(size/2)*50; // in svg units
+  if(dist>48) return;                       // ignore taps outside the face
+  const a=pointerAngle(e);
+  const dMin=Math.abs(angDiff(a,minuteHandAngle(S.minute)));
+  const dHr =Math.abs(angDiff(a,hourHandAngle(S.hour,S.minute)));
+  drag = dMin<=dHr ? 'min' : 'hour';
+  lastAngle=a; dragTotal=S.hour*60+S.minute;
+  document.body.classList.add('dragging');
+  clock.setPointerCapture(e.pointerId);
+  e.preventDefault();
+});
+clock.addEventListener('pointermove',e=>{
+  if(!drag) return;
+  const a=pointerAngle(e);
+  if(drag==='min'){
+    dragTotal += angDiff(a,lastAngle)/6;          // minutes moved
+    lastAngle=a;
+    const snapped=snapTotal((dragTotal%720+720)%720, S.level);
+    S.hour=Math.floor(snapped/60); S.minute=snapped%60;
+  }else{
+    const raw=(a - S.minute*0.5)/30;              // strip minute offset
+    S.hour=((Math.round(raw))%12+12)%12;
+  }
+  render();
+  e.preventDefault();
+});
+function endDrag(e){ if(!drag) return; drag=null; document.body.classList.remove('dragging'); try{clock.releasePointerCapture(e.pointerId);}catch(_){} }
+clock.addEventListener('pointerup',endDrag);
+clock.addEventListener('pointercancel',endDrag);
+
+/* ================= wiring ================= */
+$('btnNew').addEventListener('click',newTime);
+$('btnReveal').addEventListener('click',toggleRevealAll);
+$('btnSay').addEventListener('click',sayIt);
+$('btnVisual').addEventListener('click',()=>{S.visual=!S.visual;render();});
+$('btnPhrasing').addEventListener('click',cyclePhrasing);
+$('btnTheme').addEventListener('click',toggleTheme);
+$('steps').addEventListener('click',e=>{const b=e.target.closest('.step'); if(b) setLevel(Number(b.dataset.level));});
+cardWords.addEventListener('click',()=>{S.revealW=!S.revealW;render();});
+cardDigits.addEventListener('click',()=>{S.revealD=!S.revealD;render();});
+
+document.addEventListener('keydown',e=>{
+  if(e.repeat) return;
+  if(e.code==='Space'){ e.preventDefault(); toggleRevealAll(); return; }
+  if(e.key.startsWith('Arrow')){ e.preventDefault(); newTime(); return; }
+  if(e.key>='1' && e.key<='6'){ setLevel(Number(e.key)); }
+});
+
+/* init */
+setLevel(1);
+render();
+</script>
+</body>
+</html>
